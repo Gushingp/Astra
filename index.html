@@ -501,18 +501,24 @@ tip.appendChild(el('p','note','AI should assist your thinking, not replace it.')
 function out(t){reply.hidden=false;reply.textContent=t;av.set('speaking');av.pulse();setTimeout(function(){av.set('idle')},1200);
 if(S.speak&&window.speechSynthesis&&CORE.allow('speak')){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t.slice(0,600)))}}
 function chat(q){CHATQ='';if(q){if(wins.chat&&CHATSEND){open('chat');CHATSEND(q);return}CHATQ=q}open('chat')}
+function cityForm(msg,cur){wxBox.textContent='';wxBox.appendChild(el('small','note',msg));var r=el('div','row'),ci=el('input'),ok=el('button','act','Save');ci.type='text';ci.maxLength=80;ci.placeholder='Your city';ci.value=cur||'';ci.setAttribute('aria-label','Your city');
+ok.onclick=function(){var v=ci.value.trim();if(!v)return;var k=helpKind(v);
+if((k&&k.k!=='city')||/\?|^(?:who|what|how|why|when|where|remind|add|plan|brief|tell)\b/i.test(v)){ci.value='';send(v);return}
+S.city=(k?k.q:v).trim().slice(0,40);save();wx()};ci.onkeydown=function(e){if(e.key==='Enter')ok.onclick()};r.appendChild(ci);r.appendChild(ok);wxBox.appendChild(r)}
+function wxButtons(){var r=el('div','row'),rt=el('button','tb','↻ Try again'),ch=el('button','tb','Change city');rt.onclick=wx;ch.onclick=function(){cityForm('WEATHER: type your city',S.city)};r.appendChild(rt);r.appendChild(ch);wxBox.appendChild(r)}
 function wx(){wxBox.textContent='';
 if(!CORE.allow('weather')){wxBox.hidden=true;return}wxBox.hidden=false;
-if(!S.city){wxBox.appendChild(el('small','note','WEATHER'));var r=el('div','row'),ci=el('input'),ok=el('button','act','Save');ci.type='text';ci.maxLength=40;ci.placeholder='Your city';ci.setAttribute('aria-label','Your city');ok.onclick=function(){var v=ci.value.trim();if(!v)return;S.city=v;save();wx()};ci.onkeydown=function(e){if(e.key==='Enter')ok.onclick()};r.appendChild(ci);r.appendChild(ok);wxBox.appendChild(r);return}
+if(!S.city){cityForm('WEATHER: type your city');return}
 var city=S.city;wxBox.appendChild(el('small','note','Loading weather for '+city+'…'));
-weatherFor(city).then(function(w){if(city!==S.city)return;wxBox.textContent='';if(w.miss){wxBox.appendChild(el('small','note','I don’t know “'+city+'”. Say “my city is …”.'));return}
-var row=el('div','tdwr');row.appendChild(el('span','tdwi',w.icon));row.appendChild(el('span','tdwt',w.temp+'°'));var t=el('div');t.appendChild(el('div',null,w.city));t.appendChild(el('small','note',w.text+' · '+w.today.lo+'–'+w.today.hi+'° · rain '+w.today.rain+'%'));row.appendChild(t);wxBox.appendChild(row);wxBox.appendChild(el('small','note','Open-Meteo.com'))},function(){wxBox.textContent='';wxBox.appendChild(el('small','note','Weather unavailable. It needs internet.'))})}
+weatherFor(city).then(function(w){if(city!==S.city)return;if(w.miss){cityForm('I don’t know a city called “'+city+'”. Type your city again.');return}wxBox.textContent='';
+var row=el('div','tdwr');row.appendChild(el('span','tdwi',w.icon));row.appendChild(el('span','tdwt',w.temp+'°'));var t=el('div');t.appendChild(el('div',null,w.city));t.appendChild(el('small','note',w.text+' · '+w.today.lo+'–'+w.today.hi+'° · rain '+w.today.rain+'%'));row.appendChild(t);wxBox.appendChild(row);wxButtons();wxBox.appendChild(el('small','note','Open-Meteo.com'))},function(){if(city!==S.city)return;wxBox.textContent='';wxBox.appendChild(el('small','note','Weather unavailable. Check your internet.'));wxButtons()})}
 wx();
+function retry(t){var b2=el('button','tb','↻ Try again');b2.style.cssText='display:block;margin-top:8px';b2.onclick=function(){send(t)};reply.appendChild(b2)}
 function send(t){t=String(t).trim();if(!t)return;inp.value='';
 if(memCmd(t,out)){draw();return}
 if(taskCmd(t,out)){draw();return}
-if(briefCmd(t,function(x,later){out(x);later.then(out)}))return;
-if(helpCmd(t,function(x,later){out(x);if(later)later.then(function(f){out(f);wx()})}))return;
+if(briefCmd(t,function(x,later){out(x);later.then(function(f){out(f);retry(t)})}))return;
+if(helpCmd(t,function(x,later){out(x);if(later)later.then(function(f){out(f);retry(t);if((helpKind(t)||{}).k==='city')wx()});else if((helpKind(t)||{}).k==='city')wx()}))return;
 if(launch(t,out))return;
 chat(t)}
 go.onclick=function(){send(inp.value)};inp.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();send(inp.value)}};
@@ -578,8 +584,8 @@ o.t.textContent=(part?part+'\n':'')+'⚠ '+((e&&e.msg)||'Something went wrong.')
 function submit(t){t=String(t).trim().slice(0,2000);if(!t||busy)return;if(window.speechSynthesis)speechSynthesis.cancel();if(empty){empty.remove();empty=null}
 closeMem();if(memCmd(t,function(x){msg('user',t);ta.value='';var o=msg('ai',x);o.m.textContent='memory';memRender()}))return;
 if(taskCmd(t,function(x){msg('user',t);ta.value='';var o=msg('ai',x);o.m.textContent='tasks';actions(o,x)}))return;
-if(briefCmd(t,function(x,later){msg('user',t);ta.value='';var o=msg('ai',x);o.m.textContent='daily brief';later.then(function(full){o.t.textContent=full;actions(o,full);bottom();speak(full)})}))return;
-if(helpCmd(t,function(x,later){msg('user',t);ta.value='';var o=msg('ai',x);o.m.textContent='quick answer';if(later)later.then(function(full){o.t.textContent=full;actions(o,full);bottom();speak(full)});else actions(o,x)}))return;
+if(briefCmd(t,function(x,later){msg('user',t);ta.value='';var o=msg('ai',x);o.m.textContent='daily brief';later.then(function(full){o.t.textContent=full;actions(o,full,function(){submit(t)});bottom();speak(full)})}))return;
+if(helpCmd(t,function(x,later){msg('user',t);ta.value='';var o=msg('ai',x);o.m.textContent='quick answer';if(later)later.then(function(full){o.t.textContent=full;actions(o,full,function(){submit(t)});bottom();speak(full)});else actions(o,x)}))return;
 if(launch(t,function(x){msg('user',t);ta.value='';var o=msg('ai',x);o.m.textContent='local action'}))return;
 if(hist.length&&hist[hist.length-1].role==='user')hist.pop();
 hist.push({role:'user',text:t});persist();msg('user',t);ta.value='';ask(msg('ai',''))}
