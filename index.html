@@ -484,6 +484,27 @@ cv.addEventListener('click',function(){if(mq.matches&&!appCalm()){S.avForce=S.av
 raf=requestAnimationFrame(loop);try{draw(performance.now())}catch(e){}
 return{set:function(s){if(s===st)return;st=s;cv.setAttribute('aria-label','Astra, animated avatar. Current state: '+s);if(s==='error')errT=performance.now()+1200;if(calm())draw(performance.now())},pulse:function(){lvl=1},state:function(){return st},destroy:destroy}}
 
+/*APPQ_START*/
+/* 3.0: hand text to the user's own apps. No sign-in, nothing is sent by Astra: it builds a link and the user taps it. */
+function appqCmd(v,now){var s=String(v).replace(/\s+/g,' ').trim().replace(/^(?:(?:hey|ok|okay)[ ,]+)?astra[ ,:]+/i,'').replace(/^(?:please |can you |could you )+/i,''),m,E=encodeURIComponent;now=now||new Date();
+if(m=s.match(/^(?:(?:write|send|draft|new|compose) (?:an? )?)?e-?mail(?: to| about|:)? (?!(?:is|was|are|address|from|not)\b)(.+)$/i)){
+var x=m[1].trim(),to='',at=x.match(/[^\s@<>,;:?&]+@[^\s@<>,;:?&]+\.[a-z]{2,}/i);if(at){to=at[0];x=x.replace(at[0],'').trim()}
+var about=x.replace(/^(?:about|saying|that)\b\s*/i,''),who='',w=about.match(/^(.+?) (?:about|saying|that) (.+)$/i);if(w){who=w[1];about=w[2]}
+return{app:'email',label:'Open email',text:'Email draft ready'+(to?' to '+to:who?' for '+who+' (add their address)':'')+(about?': “'+about+'”':'')+'. You check it and tap Send.',href:'mailto:'+E(to).replace('%40','@')+'?subject='+E(about)+'&body='+E(who?'Hi '+who+',\n\n':'')}}
+if((m=s.match(/^(?:add (?:an? )?(?:event|appointment|meeting)|new (?:event|meeting|appointment)|add to (?:my )?calendar|calendar|schedule)\b\s*:?\s+(.+)$/i))||(m=s.match(/^(?:add|put) (.+?) (?:to|in|on|into) (?:my )?calendar\b(.*?)[.!]*$/i))){
+var k=taskParse(m[1]+(m[2]||''),now),d=k.due.replace(/-/g,''),dates='';
+if(d){if(k.at){var st=new Date(k.due+'T'+k.at),en=new Date(st.getTime()+36e5),f=function(q){return isoDay(q).replace(/-/g,'')+'T'+String(q.getHours()).padStart(2,'0')+String(q.getMinutes()).padStart(2,'0')+'00'};dates=f(st)+'/'+f(en)}else dates=d+'/'+plusDays(new Date(k.due+'T12:00'),1).replace(/-/g,'')}
+var rr={day:'DAILY',week:'WEEKLY',month:'MONTHLY',weekday:'WEEKLY;BYDAY=MO,TU,WE,TH,FR'}[k.rep];
+return{app:'calendar',label:'Open Google Calendar',text:'Event: “'+k.t+'”'+(d?' on '+k.due+(k.at?' at '+k.at:' (all day)'):' (no date found, set it there)')+'. You check it and tap Save.',href:'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+E(k.t)+(dates?'&dates='+dates:'')+(rr?'&recur='+E('RRULE:FREQ='+rr):'')}}
+if(m=s.match(/^(?:(?:new|add|create) (?:linear )?issue|linear|issue)(?: ?:| (?=\S))\s*(.+)$/i)){if(!/^(?:issue) /i.test(s))return{app:'linear',label:'Open Linear',text:'New Linear issue: “'+m[1]+'”. You check it and save it.',href:'https://linear.new?title='+E(m[1])}}
+if(m=s.match(/^(?:new note|save (?:a )?note|note|notion|save to notion)\s*(?::| (?=\S))\s*(.+)$/i)){if(!/^notion (?:is|was)\b/i.test(s))return{app:'notion',label:'Open Notion',text:'Note: “'+m[1]+'”. Tapping the button copies it and opens a new Notion page. Paste it there.',href:'https://notion.new',copy:m[1]}}
+if(m=s.match(/^share\s*(?::| (?=\S))\s*(.+)$/i))return{app:'share',label:'Choose an app',text:'Share: “'+m[1]+'”.',share:m[1]};
+return null}
+/*APPQ_END*/
+function appqButton(q){var b=el('button','act',q.label);b.style.cssText='display:block;margin-top:8px';b.onclick=function(){
+if(q.share){if(navigator.share)navigator.share({text:q.share}).catch(function(){});else{try{navigator.clipboard.writeText(q.share).then(function(){b.textContent='Copied, paste it anywhere'},function(){b.textContent='This browser can’t share'})}catch(e){b.textContent='This browser can’t share'}}return}
+if(q.copy){try{navigator.clipboard.writeText(q.copy).then(function(){},function(){notify('Copy was blocked. Type the note in Notion.')})}catch(e){}}
+if(q.href.indexOf('mailto:')===0)location.href=q.href;else wlink(q.href);logev('opened '+q.app)};return b}
 /*TODAY_START*/
 function todayApp(b,rec){
 b.parentNode.style.background='var(--bg)';
@@ -495,6 +516,7 @@ var next=el('div','tdc'),reply=el('div','tdc tdr');reply.hidden=true;reply.setAt
 var row=el('div','in'),inp=el('input'),mic=el('button','act','🎤'),go=el('button','act','Go');inp.type='text';inp.maxLength=300;inp.placeholder='Tell Astra… e.g. remind me to call Sam at 5pm';inp.setAttribute('aria-label','Tell Astra');mic.setAttribute('aria-label','Speak');row.appendChild(inp);row.appendChild(mic);row.appendChild(go);b.appendChild(row);b.appendChild(reply);
 var grid=el('div','tdg');b.appendChild(grid);
 var listBox=el('div','tdc');b.appendChild(listBox);
+var apps=el('div','tdc'),ar=el('div','row');apps.id='appq';apps.appendChild(el('small','note','YOUR APPS'));[['✉ Email','email ','email Sam about Friday'],['📅 Calendar','add event ','add event dentist friday at 10'],['📝 Note','note ','note buy milk'],['↗ Share','share ','share I am on my way']].forEach(function(x){var bt=el('button','act',x[0]);bt.onclick=function(){var v=inp.value.trim();if(v){send(appqCmd(v)?v:x[1]+v);return}inp.value=x[1];inp.focus();out('Finish the sentence, then tap Go. Example: “'+x[2]+'”.')};ar.appendChild(bt)});apps.appendChild(ar);b.appendChild(apps);
 var tip=el('div','tdc');tip.id='aitip';tip.appendChild(el('h4',null,'Using AI Well'));tip.appendChild(el('p','note','Three principles for using artificial intelligence responsibly and effectively.'));
 [['1. Know your goal','Be clear about what you want, the relevant facts and what a successful result looks like.'],['2. Check the answer','AI can make mistakes. Verify important information against reliable sources.'],['3. Protect your data','Never share passwords, verification codes, bank details or sensitive personal information.']].forEach(function(x){tip.appendChild(el('b',null,x[0]));tip.appendChild(el('p',null,x[1]))});
 tip.appendChild(el('p','note','AI should assist your thinking, not replace it.'));b.appendChild(tip);
@@ -516,6 +538,7 @@ wx();
 function retry(t){var b2=el('button','tb','↻ Try again');b2.style.cssText='display:block;margin-top:8px';b2.onclick=function(){send(t)};reply.appendChild(b2)}
 function send(t){t=String(t).trim();if(!t)return;inp.value='';
 if(memCmd(t,out)){draw();return}
+var q=appqCmd(t);if(q){out(q.text);reply.appendChild(appqButton(q));return}
 if(taskCmd(t,out)){draw();return}
 if(briefCmd(t,function(x,later){out(x);later.then(function(f){out(f);retry(t)})}))return;
 if(helpCmd(t,function(x,later){out(x);if(later)later.then(function(f){out(f);retry(t);if((helpKind(t)||{}).k==='city')wx()});else if((helpKind(t)||{}).k==='city')wx()}))return;
@@ -583,6 +606,7 @@ if(e&&e.aborted){o.t.textContent=part||'(stopped)';if(part){hist.push({role:'ass
 o.t.textContent=(part?part+'\n':'')+'⚠ '+((e&&e.msg)||'Something went wrong.');o.m.textContent='';actions(o,o.t.textContent,function(){ask(o)});if(!brainRoutes().length&&DV.state!=='loading'){var dl=el('button','act','Download small');dl.onclick=function(){dl.disabled=true;prog.textContent='';devLoad('135m',function(t){prog.textContent=t;setupUI();stat()});setupUI();setupBox.scrollIntoView()};o.m.appendChild(dl)}sr.textContent='Astra could not answer.';av.set('error')}).then(function(){clearTimeout(wd);busy=false;send.hidden=false;stop.hidden=true;stat();ta.focus()})}
 function submit(t){t=String(t).trim().slice(0,2000);if(!t||busy)return;if(window.speechSynthesis)speechSynthesis.cancel();if(empty){empty.remove();empty=null}
 closeMem();if(memCmd(t,function(x){msg('user',t);ta.value='';var o=msg('ai',x);o.m.textContent='memory';memRender()}))return;
+var q=appqCmd(t);if(q){msg('user',t);ta.value='';var qo=msg('ai',q.text);qo.m.textContent='your apps';qo.box.appendChild(appqButton(q));bottom();return}
 if(taskCmd(t,function(x){msg('user',t);ta.value='';var o=msg('ai',x);o.m.textContent='tasks';actions(o,x)}))return;
 if(briefCmd(t,function(x,later){msg('user',t);ta.value='';var o=msg('ai',x);o.m.textContent='daily brief';later.then(function(full){o.t.textContent=full;actions(o,full,function(){submit(t)});bottom();speak(full)})}))return;
 if(helpCmd(t,function(x,later){msg('user',t);ta.value='';var o=msg('ai',x);o.m.textContent='quick answer';if(later)later.then(function(full){o.t.textContent=full;actions(o,full,function(){submit(t)});bottom();speak(full)});else actions(o,x)}))return;
@@ -722,7 +746,7 @@ hd.onclick=function(){st.hid=st.hid?0:1;hd.classList.toggle('on',!!st.hid);draw(
 q.oninput=function(){st.q=q.value.toLowerCase();draw()};
 try{var rq=indexedDB.open('copland-files',1);rq.onupgradeneeded=function(){rq.result.createObjectStore('f',{keyPath:'name'})};rq.onsuccess=function(){db=rq.result;draw()};rq.onerror=function(){list.appendChild(el('p','note','Storage is unavailable here, so Files can’t save anything.'))}}catch(e){list.appendChild(el('p','note','Storage is unavailable here, so Files can’t save anything.'))}}
 
-var SOC=[['Instagram','https://www.instagram.com/'],['TikTok','https://www.tiktok.com/'],['WhatsApp','https://web.whatsapp.com/'],['Facebook','https://www.facebook.com/'],['X','https://x.com/'],['Snapchat','https://www.snapchat.com/'],['YouTube','https://www.youtube.com/'],['Telegram','https://web.telegram.org/'],['Reddit','https://www.reddit.com/'],['Discord','https://discord.com/app'],['LinkedIn','https://www.linkedin.com/'],['Pinterest','https://www.pinterest.com/'],['Messenger','https://www.messenger.com/'],['Twitch','https://www.twitch.tv/']];
+var SOC=[['Instagram','https://www.instagram.com/'],['TikTok','https://www.tiktok.com/'],['WhatsApp','https://web.whatsapp.com/'],['Facebook','https://www.facebook.com/'],['X','https://x.com/'],['Snapchat','https://www.snapchat.com/'],['YouTube','https://www.youtube.com/'],['Telegram','https://web.telegram.org/'],['Reddit','https://www.reddit.com/'],['Discord','https://discord.com/app'],['LinkedIn','https://www.linkedin.com/'],['Pinterest','https://www.pinterest.com/'],['Messenger','https://www.messenger.com/'],['Twitch','https://www.twitch.tv/'],['Gmail','https://mail.google.com/'],['Google Calendar','https://calendar.google.com/'],['Notion','https://www.notion.so/'],['Linear','https://linear.app/'],['Figma','https://www.figma.com/']];
 function links(b){
 b.appendChild(el('p','note','Pick buttons for your home screen. A tap opens the site, or the app if your phone connects them.'));
 var pick=el('div'),mine=el('div');
@@ -1015,7 +1039,7 @@ if(m=s.match(/^(?:my goal is(?: to)?|add goal:?|new goal:?|goal:)\s+(.+?)[.!]*$/
 if(/^(?:(?:show |list )?(?:my )?goals|what are my goals)\s*[.!?]*$/i.test(s)){say(goalList());return true}
 if(m=s.match(/^(?:delete|remove) goal\s*#?(\d{1,2})[.!]*$/i)){var gi=+m[1]-1,gg=goalItems().slice();if(!gg[gi]){say('There is no goal '+m[1]+'.');return true}var out=gg.splice(gi,1)[0];S.goals=gg;save();say('Deleted goal: '+out+'.');return true}
 if(/^(?:hi|hello|hey|good (?:afternoon|evening))(?: astra)?[.!]*$/i.test(s)){var f1=taskOpen(now)[0];say('Hello. '+(f1?'Your next task is '+f1.t+' ('+taskWhy(f1,now)+').':'Your list is clear. Tell me what you need to do.'));return true}
-if(/^(?:help|what can (?:you|i) (?:do|say)|how (?:do|can) i use (?:you|this|astra))\s*[.!?]*$/i.test(s)){say('You can say:\n• remind me to call Sam tomorrow at 15:00\n• water plants every day\n  (start with “add task”)\n• what’s next / plan my day\n• I finished call Sam\n• move 2 to friday\n• review my day\n• my goal is to open my shop\n• brief me\n• weather / my city is Brussels\n• who is Ada Lovelace\n• what is 15% * 80\n• remember that I like short answers');return true}
+if(/^(?:help|what can (?:you|i) (?:do|say)|how (?:do|can) i use (?:you|this|astra))\s*[.!?]*$/i.test(s)){say('You can say:\n• remind me to call Sam tomorrow at 15:00\n• water plants every day\n  (start with “add task”)\n• what’s next / plan my day\n• I finished call Sam\n• move 2 to friday\n• review my day\n• my goal is to open my shop\n• brief me\n• weather / my city is Brussels\n• who is Ada Lovelace\n• what is 15% * 80\n• remember that I like short answers\n• email Sam about Friday\n• add event dentist friday at 10\n• note buy milk (for Notion)\n• share I am on my way');return true}
 if(m=s.match(new RegExp('^(?:move|postpone) (.+?) (?:to|until|till) (today|tomorrow|'+DAYRE+')[.!]*$','i'))){
 var what=m[1].toLowerCase().replace(/^(?:task )?#?/,''),wd=m[2].toLowerCase(),to=wd==='today'?isoDay(now):wd==='tomorrow'?plusDays(now,1):nextDow(now,wd,0),list=taskOpen(now);
 if(/^(?:them|the rest|the others|everything|all)$/.test(what)){var mv=list.filter(function(y){return y.due&&y.due<=isoDay(now)});mv.forEach(function(y){y.due=to});save();say(mv.length?'Moved '+mv.length+' to '+wd+'.':'Nothing due today to move.');return true}
