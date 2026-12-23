@@ -184,7 +184,7 @@ body.hc{text-shadow:none}
 <div class="hclock"><div id="hc-t"></div><small id="hc-d"></small><small id="hc-j"></small></div>
 <div class="icons" id="icons"></div>
 <div class="menu" id="menu" hidden><input type="text" id="ms" placeholder="Search apps…" aria-label="Search apps" autocomplete="off"><div id="ml"></div></div>
-<div class="dock" id="dock"><button class="l" id="lb">◈ Launcher</button><button id="hb">⌂ Home</button><button id="ab" class="l">✦ Talk to Astra</button><button id="ib" hidden>⤓ Install app</button></div>
+<div class="dock" id="dock"><button class="l" id="lb">◈ Launcher</button><button id="hb">⌂ Home</button><button id="ab" class="l">✦ Chat</button><button id="ib" hidden>⤓ Install app</button></div>
 <script>
 (function(){
 var $=function(s){return document.querySelector(s)};
@@ -487,6 +487,9 @@ var next=el('div','tdc'),reply=el('div','tdc tdr');reply.hidden=true;reply.setAt
 var row=el('div','in'),inp=el('input'),mic=el('button','act','🎤'),go=el('button','act','Go');inp.type='text';inp.maxLength=300;inp.placeholder='Tell Astra… e.g. remind me to call Sam at 5pm';inp.setAttribute('aria-label','Tell Astra');mic.setAttribute('aria-label','Speak');row.appendChild(inp);row.appendChild(mic);row.appendChild(go);b.appendChild(row);b.appendChild(reply);
 var grid=el('div','tdg');b.appendChild(grid);
 var listBox=el('div','tdc');b.appendChild(listBox);
+var tip=el('div','tdc');tip.id='aitip';tip.appendChild(el('h4',null,'Using AI Well'));tip.appendChild(el('p','note','Three principles for using artificial intelligence responsibly and effectively.'));
+[['1. Know your goal','Be clear about what you want, the relevant facts and what a successful result looks like.'],['2. Check the answer','AI can make mistakes. Verify important information against reliable sources.'],['3. Protect your data','Never share passwords, verification codes, bank details or sensitive personal information.']].forEach(function(x){tip.appendChild(el('b',null,x[0]));tip.appendChild(el('p',null,x[1]))});
+tip.appendChild(el('p','note','AI should assist your thinking, not replace it.'));b.appendChild(tip);
 function out(t){reply.hidden=false;reply.textContent=t;av.set('speaking');av.pulse();setTimeout(function(){av.set('idle')},1200);
 if(S.speak&&window.speechSynthesis&&CORE.allow('speak')){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t.slice(0,600)))}}
 function chat(q){CHATQ='';if(q){if(wins.chat&&CHATSEND){open('chat');CHATSEND(q);return}CHATQ=q}open('chat')}
