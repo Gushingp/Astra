@@ -554,7 +554,7 @@ function ask(o){busy=true;send.hidden=true;stop.hidden=false;o.m.textContent='';
 function arm(ms){clearTimeout(wd);wd=setTimeout(function(){timedOut=1;ctl.abort();tmoRej({timeout:1,text:latest})},ms)}arm(60000);
 Promise.race([brain(hist.map(function(m){return{role:m.role,text:m.text}}),function(t){if(timedOut)return;if(!got){got=1;av.set('speaking')}latest=t;arm(30000);av.pulse();o.t.textContent=t;bottom()},ctl.signal,cur()[2]),tmo]).then(function(r){clearTimeout(wd);hist.push({role:'assistant',text:r.text.slice(0,4000)});persist();o.t.textContent=r.text;av.set('idle');o.m.textContent='via '+r.src+'  ';actions(o,r.text);speak(r.text);sr.textContent='Astra replied: '+r.text.slice(0,200)}).catch(function(e){clearTimeout(wd);var part=e&&e.text?String(e.text):'';if(e&&e.timeout){o.t.textContent=(part?part+'\n':'')+'⚠ No reply for a while. The connection may be waiting for your permission, or it is slow. Tap Retry.';o.m.textContent='';actions(o,o.t.textContent,function(){ask(o)});sr.textContent='Astra timed out.';av.set('error');return}
 if(e&&e.aborted){o.t.textContent=part||'(stopped)';if(part){hist.push({role:'assistant',text:part});persist()}o.m.textContent='stopped  ';if(part)actions(o,part);return}
-o.t.textContent=(part?part+'\n':'')+'⚠ '+((e&&e.msg)||'Something went wrong.');o.m.textContent='';actions(o,o.t.textContent,function(){ask(o)});sr.textContent='Astra could not answer.';av.set('error')}).then(function(){clearTimeout(wd);busy=false;send.hidden=false;stop.hidden=true;stat();ta.focus()})}
+o.t.textContent=(part?part+'\n':'')+'⚠ '+((e&&e.msg)||'Something went wrong.');o.m.textContent='';actions(o,o.t.textContent,function(){ask(o)});if(!brainRoutes().length&&DV.state!=='loading'){var dl=el('button','act','Download small');dl.onclick=function(){dl.disabled=true;prog.textContent='';devLoad('135m',function(t){prog.textContent=t;setupUI();stat()});setupUI();setupBox.scrollIntoView()};o.m.appendChild(dl)}sr.textContent='Astra could not answer.';av.set('error')}).then(function(){clearTimeout(wd);busy=false;send.hidden=false;stop.hidden=true;stat();ta.focus()})}
 function submit(t){t=String(t).trim().slice(0,2000);if(!t||busy)return;if(window.speechSynthesis)speechSynthesis.cancel();if(empty){empty.remove();empty=null}
 closeMem();if(memCmd(t,function(x){msg('user',t);ta.value='';var o=msg('ai',x);o.m.textContent='memory';memRender()}))return;
 if(taskCmd(t,function(x){msg('user',t);ta.value='';var o=msg('ai',x);o.m.textContent='tasks';actions(o,x)}))return;
@@ -1001,7 +1001,11 @@ function icsFor(x,stamp){var d=x.due.replace(/-/g,''),t=(x.at||'09:00').replace(
 return['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Copland OS//Astra//EN','BEGIN:VEVENT','UID:astra-'+x.d+'-'+d+'@copland','DTSTAMP:'+stamp,'DTSTART:'+d+'T'+t,'DURATION:PT15M','SUMMARY:'+n].concat(rr?['RRULE:'+rr]:[],['BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+n,'TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR']).join('\r\n')}
 /*TASK_END*/
 /*BRIEF_START*/
-var BRIEFRE=/^(?:please\s+)?(?:brief me|(?:my |the )?(?:daily|morning) (?:brief|briefing|report)|good morning(?: astra)?|(?:what(?:'|’)?s |what is |show me |tell me |give me )?(?:the |today(?:'|’)?s )?news(?: today| for today)?|what(?:'s|’s| is| has)? happen(?:ed|ing)(?: in the world)?(?: today)?|what(?:'s|’s| is) (?:new|going on) (?:today|in the world))\s*[.!?]*$/i;
+var BRIEFEXACT=/^(?:please\s+)?(?:brief me|(?:my |the )?(?:daily|morning) (?:brief|briefing|report)|good morning(?: astra)?|(?:what(?:'|’)?s |what is |show me |tell me |give me )?(?:the |today(?:'|’)?s )?news(?: today| for today)?|what(?:'s|’s| is| has)? happen(?:ed|ing)(?: in the world)?(?: today)?|what(?:'s|’s| is) (?:new|going on) (?:today|in the world))\s*[.!?]*$/i;
+var BRIEFRE={test:function(v){var s=String(v).trim();if(BRIEFEXACT.test(s))return true;
+if(s.length>160||/\b(?:write|draft|make|create|explain|summari[sz]e this|my (?:tasks?|day|list|calendar|app|shop))\b/i.test(s))return false;
+if(/\b(?:news|headlines|current events)\b/i.test(s)&&/^(?:(?:please|hey|ok|okay|astra)[ ,]+)*(?:what|any|give|tell|show|get|read|is there|are there|do you|can you|could you|latest|today|news|headlines|i want|brief)/i.test(s))return true;
+return /\bwhat(?:['’]?s| is| has| was)? (?:happen(?:ed|ing|s)?|going on|new)\b.*\b(?:world|today|yesterday|24 hours|this week)\b/i.test(s)}};
 var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 function dayName(d){return d.getDate()+' '+MONTHS[d.getMonth()]+' '+d.getFullYear()}
 function newsUrl(d){return 'https://en.wikipedia.org/w/api.php?action=parse&format=json&formatversion=2&prop=text&origin=*&page='+encodeURIComponent('Portal:Current_events/'+d.getFullYear()+' '+MONTHS[d.getMonth()]+' '+d.getDate())}
@@ -1029,7 +1033,7 @@ var BN={device:'on-device model',server:'your Astra server',claude:'Claude, via 
 function brainRoutes(){var r=[],t='';if(DV.state==='ready')r.push('device');try{t=sessionStorage.getItem('astra_tok')||''}catch(e){}if(t)r.push('server');if(smp)r.push('claude');return r}
 function brain(hist,onText,signal,focus){
 var routes=brainRoutes(),i=0;
-if(!routes.length)return Promise.reject({msg:'No AI is connected right now. On your own server type: astra token <token>. For a private on-device model type: astra load 135m yes.'});
+if(!routes.length)return Promise.reject({msg:'Astra has no AI brain on this device yet. Open Astra Chat and tap “Download small” (use Wi-Fi). Tasks and “brief me” work without it.'});
 function run(r){
 if(r==='device')return devGen(hist,focus,onText,signal).then(function(t){if(onText)onText(t);return{text:t,src:BN.device}});
 if(r==='server'){var tok='';try{tok=sessionStorage.getItem('astra_tok')||''}catch(e){}
