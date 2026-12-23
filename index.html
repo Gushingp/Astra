@@ -143,6 +143,11 @@ body.w2{background-image:radial-gradient(circle at 50% 35%,rgba(22,140,255,.35),
 @keyframes tdin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 body.calm .tdc,body.calm .tdb{animation:none}@media (prefers-reduced-motion:reduce){.tdc,.tdb{animation:none}.tdp i{transition:none}}
 @media (max-width:700px){.dock{gap:6px}.dock button{padding:8px 8px!important;font-size:13px;white-space:nowrap}}
+.tdk{font-size:34px;line-height:1;color:var(--text);text-shadow:0 0 16px rgba(86,221,245,.6)}.tdh{position:relative;border:1px solid var(--line);border-radius:16px;padding:12px;overflow:hidden;background:linear-gradient(120deg,rgba(22,140,255,.28),rgba(86,221,245,.08),rgba(138,125,255,.22),rgba(22,140,255,.28));background-size:300% 300%;animation:tdau 14s ease infinite}
+@keyframes tdau{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.tdwr{display:flex;align-items:center;gap:12px}.tdwi{font-size:38px;animation:tdfl 4s ease-in-out infinite}.tdwt{font-size:34px;color:var(--cyan)}
+@keyframes tdfl{50%{transform:translateY(-5px)}}
+body.calm .tdh,body.calm .tdwi{animation:none}@media (prefers-reduced-motion:reduce){.tdh,.tdwi{animation:none}}
 canvas#bg{position:fixed;inset:0;z-index:0;pointer-events:none}
 .fp{position:fixed;right:14px;width:236px;z-index:5;border:1px solid var(--line);background:rgba(16,30,50,.5);padding:8px 12px 10px;font-size:13px;box-shadow:0 0 14px rgba(22,140,255,.2)}
 .fp h5{margin:0 0 6px;font-weight:400;color:var(--cyan);letter-spacing:.08em}.fp .kv{gap:3px 10px}
@@ -218,6 +223,8 @@ var S={calm:0,scan:0,op:92,spd:7,ui:100,mod:'a',su:['today'],links:[],hc:0,wp:''
 function clean(o){var r={};if(!o||typeof o!=='object'||Array.isArray(o))return r;Object.keys(o).forEach(function(k){if(k==='__proto__'||k==='constructor'||k==='prototype')return;r[k]=o[k]});
 if('links' in r){r.links=(Array.isArray(r.links)?r.links:[]).filter(function(l){try{return l&&typeof l.n==='string'&&typeof l.u==='string'&&new URL(l.u).protocol==='https:'}catch(e){return false}}).slice(0,24).map(function(l){return{n:l.n.slice(0,20),u:new URL(l.u).href}})}
 if('tasks' in r){r.tasks=(Array.isArray(r.tasks)?r.tasks:[]).filter(function(x){return x&&typeof x.t==='string'&&x.t.trim()}).slice(0,120).map(function(x){return{t:x.t.replace(/\s+/g,' ').trim().slice(0,120),p:x.p?1:0,due:/^\d{4}-\d\d-\d\d$/.test(x.due)?x.due:'',at:/^([01]\d|2[0-3]):[0-5]\d$/.test(x.at)?x.at:'',rep:['day','week','month','weekday'].indexOf(x.rep)>-1?x.rep:'',md:x.md>0&&x.md<32?Math.floor(x.md):0,doneOn:/^\d{4}-\d\d-\d\d$/.test(x.doneOn)?x.doneOn:'',done:x.done?1:0,d:isFinite(x.d)?Number(x.d):0}})}
+if('city' in r){r.city=typeof r.city==='string'?r.city.replace(/\s+/g,' ').trim().slice(0,40):''}
+delete r.wx;
 if('goals' in r){r.goals=(Array.isArray(r.goals)?r.goals:[]).filter(function(x){return typeof x==='string'&&x.trim()}).slice(0,10).map(function(x){return x.replace(/\s+/g,' ').trim().slice(0,120)})}
 if('mem' in r){r.mem=(Array.isArray(r.mem)?r.mem:[]).filter(function(x){return x&&typeof x.t==='string'&&x.t.trim()}).slice(0,30).map(function(x){return{t:x.t.replace(/\s+/g,' ').trim().slice(0,200),d:isFinite(x.d)?Number(x.d):0}})}
 return r}
@@ -480,9 +487,10 @@ return{set:function(s){if(s===st)return;st=s;cv.setAttribute('aria-label','Astra
 /*TODAY_START*/
 function todayApp(b,rec){
 b.parentNode.style.background='var(--bg)';
-var head=el('div','tdh'),cv=el('canvas'),hi=el('div'),h=el('h4'),sub=el('small','note');hi.appendChild(h);hi.appendChild(sub);head.appendChild(cv);head.appendChild(hi);b.appendChild(head);
+var head=el('div','tdh'),cv=el('canvas'),hi=el('div'),h=el('h4'),sub=el('small','note');var clk=el('div','tdk');hi.appendChild(clk);hi.appendChild(h);hi.appendChild(sub);head.appendChild(cv);head.appendChild(hi);b.appendChild(head);
 var av=avatar(cv,84);cv.setAttribute('role','img');cv.setAttribute('aria-label','Astra, animated avatar');
 var bar=el('div','tdp'),fill=el('i');bar.appendChild(fill);b.appendChild(bar);
+var wxBox=el('div','tdc tdw');b.appendChild(wxBox);
 var next=el('div','tdc'),reply=el('div','tdc tdr');reply.hidden=true;reply.setAttribute('role','status');b.appendChild(next);
 var row=el('div','in'),inp=el('input'),mic=el('button','act','🎤'),go=el('button','act','Go');inp.type='text';inp.maxLength=300;inp.placeholder='Tell Astra… e.g. remind me to call Sam at 5pm';inp.setAttribute('aria-label','Tell Astra');mic.setAttribute('aria-label','Speak');row.appendChild(inp);row.appendChild(mic);row.appendChild(go);b.appendChild(row);b.appendChild(reply);
 var grid=el('div','tdg');b.appendChild(grid);
@@ -493,20 +501,29 @@ tip.appendChild(el('p','note','AI should assist your thinking, not replace it.')
 function out(t){reply.hidden=false;reply.textContent=t;av.set('speaking');av.pulse();setTimeout(function(){av.set('idle')},1200);
 if(S.speak&&window.speechSynthesis&&CORE.allow('speak')){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t.slice(0,600)))}}
 function chat(q){CHATQ='';if(q){if(wins.chat&&CHATSEND){open('chat');CHATSEND(q);return}CHATQ=q}open('chat')}
+function wx(){wxBox.textContent='';
+if(!CORE.allow('weather')){wxBox.hidden=true;return}wxBox.hidden=false;
+if(!S.city){wxBox.appendChild(el('small','note','WEATHER'));var r=el('div','row'),ci=el('input'),ok=el('button','act','Save');ci.type='text';ci.maxLength=40;ci.placeholder='Your city';ci.setAttribute('aria-label','Your city');ok.onclick=function(){var v=ci.value.trim();if(!v)return;S.city=v;save();wx()};ci.onkeydown=function(e){if(e.key==='Enter')ok.onclick()};r.appendChild(ci);r.appendChild(ok);wxBox.appendChild(r);return}
+var city=S.city;wxBox.appendChild(el('small','note','Loading weather for '+city+'…'));
+weatherFor(city).then(function(w){if(city!==S.city)return;wxBox.textContent='';if(w.miss){wxBox.appendChild(el('small','note','I don’t know “'+city+'”. Say “my city is …”.'));return}
+var row=el('div','tdwr');row.appendChild(el('span','tdwi',w.icon));row.appendChild(el('span','tdwt',w.temp+'°'));var t=el('div');t.appendChild(el('div',null,w.city));t.appendChild(el('small','note',w.text+' · '+w.today.lo+'–'+w.today.hi+'° · rain '+w.today.rain+'%'));row.appendChild(t);wxBox.appendChild(row);wxBox.appendChild(el('small','note','Open-Meteo.com'))},function(){wxBox.textContent='';wxBox.appendChild(el('small','note','Weather unavailable. It needs internet.'))})}
+wx();
 function send(t){t=String(t).trim();if(!t)return;inp.value='';
 if(memCmd(t,out)){draw();return}
 if(taskCmd(t,out)){draw();return}
 if(briefCmd(t,function(x,later){out(x);later.then(out)}))return;
+if(helpCmd(t,function(x,later){out(x);if(later)later.then(function(f){out(f);wx()})}))return;
 if(launch(t,out))return;
 chat(t)}
 go.onclick=function(){send(inp.value)};inp.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();send(inp.value)}};
 var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(SR&&window.isSecureContext){mic.onclick=function(){if(!CORE.allow('voice')){notify('Voice input is turned off in Core System.');return}try{var rc=new SR();rc.lang=navigator.language||'en-US';rc.interimResults=false;mic.classList.add('on');av.set('thinking');rc.onresult=function(e){send(e.results[0][0].transcript)};rc.onend=rc.onerror=function(){mic.classList.remove('on');av.set('idle')};rc.start()}catch(e){mic.classList.remove('on')}}}else mic.hidden=true;
-[['☀','Plan my day',function(){send('plan my day')}],['◎','Brief me',function(){send('brief me')}],['☾','Review my day',function(){send('review my day')}],['✦','Talk to Astra',function(){chat('')},'chat'],['◉','Deck',function(){open('deck')}],['?','What can I say',function(){send('help')}]].forEach(function(x){var bt=el('button','tdb');bt.appendChild(el('i',null,x[0]));bt.appendChild(el('span',null,x[1]));bt.onclick=x[2];if(x[3])bt.setAttribute('data-go',x[3]);grid.appendChild(bt)});
+[['★','Plan my day',function(){send('plan my day')}],['◎','Brief me',function(){send('brief me')}],['☾','Review my day',function(){send('review my day')}],['✦','Talk to Astra',function(){chat('')},'chat'],['◉','Deck',function(){open('deck')}],['?','What can I say',function(){send('help')}]].forEach(function(x){var bt=el('button','tdb');bt.appendChild(el('i',null,x[0]));bt.appendChild(el('span',null,x[1]));bt.onclick=x[2];if(x[3])bt.setAttribute('data-go',x[3]);grid.appendChild(bt)});
 var sv=el('label'),sc=el('input');sc.type='checkbox';sc.checked=!!S.speak;sc.disabled=!window.speechSynthesis;sc.onchange=function(){S.speak=sc.checked?1:0;save()};sv.appendChild(sc);sv.appendChild(el('span',null,'Speak replies'));b.appendChild(sv);
 var seen='';
-function key(){return JSON.stringify([S.tasks,S.goals,isoDay(new Date()),new Date().getHours(),S.pname])}
+function key(){return JSON.stringify([S.tasks,S.goals,isoDay(new Date()),new Date().getHours(),new Date().getMinutes(),S.pname])}
 function draw(){seen=key();var now=new Date(),hr=now.getHours(),l=taskOpen(now),today=isoDay(now),d=doneToday(now).length,dueN=l.filter(function(x){return x.due&&x.due<=today}).length;
+clk.textContent=now.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
 h.textContent=(hr<12?'Good morning':hr<18?'Good afternoon':'Good evening')+(S.pname?', '+S.pname:'');
 sub.textContent=now.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})+' · '+d+' done, '+dueN+' due';
 fill.style.width=(d+dueN?Math.round(100*d/(d+dueN)):0)+'%';
@@ -562,6 +579,7 @@ function submit(t){t=String(t).trim().slice(0,2000);if(!t||busy)return;if(window
 closeMem();if(memCmd(t,function(x){msg('user',t);ta.value='';var o=msg('ai',x);o.m.textContent='memory';memRender()}))return;
 if(taskCmd(t,function(x){msg('user',t);ta.value='';var o=msg('ai',x);o.m.textContent='tasks';actions(o,x)}))return;
 if(briefCmd(t,function(x,later){msg('user',t);ta.value='';var o=msg('ai',x);o.m.textContent='daily brief';later.then(function(full){o.t.textContent=full;actions(o,full);bottom();speak(full)})}))return;
+if(helpCmd(t,function(x,later){msg('user',t);ta.value='';var o=msg('ai',x);o.m.textContent='quick answer';if(later)later.then(function(full){o.t.textContent=full;actions(o,full);bottom();speak(full)});else actions(o,x)}))return;
 if(launch(t,function(x){msg('user',t);ta.value='';var o=msg('ai',x);o.m.textContent='local action'}))return;
 if(hist.length&&hist[hist.length-1].role==='user')hist.pop();
 hist.push({role:'user',text:t});persist();msg('user',t);ta.value='';ask(msg('ai',''))}
@@ -991,7 +1009,7 @@ if(m=s.match(/^(?:my goal is(?: to)?|add goal:?|new goal:?|goal:)\s+(.+?)[.!]*$/
 if(/^(?:(?:show |list )?(?:my )?goals|what are my goals)\s*[.!?]*$/i.test(s)){say(goalList());return true}
 if(m=s.match(/^(?:delete|remove) goal\s*#?(\d{1,2})[.!]*$/i)){var gi=+m[1]-1,gg=goalItems().slice();if(!gg[gi]){say('There is no goal '+m[1]+'.');return true}var out=gg.splice(gi,1)[0];S.goals=gg;save();say('Deleted goal: '+out+'.');return true}
 if(/^(?:hi|hello|hey|good (?:afternoon|evening))(?: astra)?[.!]*$/i.test(s)){var f1=taskOpen(now)[0];say('Hello. '+(f1?'Your next task is '+f1.t+' ('+taskWhy(f1,now)+').':'Your list is clear. Tell me what you need to do.'));return true}
-if(/^(?:help|what can (?:you|i) (?:do|say)|how (?:do|can) i use (?:you|this|astra))\s*[.!?]*$/i.test(s)){say('You can say:\n• remind me to call Sam tomorrow at 15:00\n• water plants every day\n  (start with “add task”)\n• what’s next / plan my day\n• I finished call Sam\n• move 2 to friday\n• review my day\n• my goal is to open my shop\n• brief me\n• remember that I like short answers');return true}
+if(/^(?:help|what can (?:you|i) (?:do|say)|how (?:do|can) i use (?:you|this|astra))\s*[.!?]*$/i.test(s)){say('You can say:\n• remind me to call Sam tomorrow at 15:00\n• water plants every day\n  (start with “add task”)\n• what’s next / plan my day\n• I finished call Sam\n• move 2 to friday\n• review my day\n• my goal is to open my shop\n• brief me\n• weather / my city is Brussels\n• who is Ada Lovelace\n• what is 15% * 80\n• remember that I like short answers');return true}
 if(m=s.match(new RegExp('^(?:move|postpone) (.+?) (?:to|until|till) (today|tomorrow|'+DAYRE+')[.!]*$','i'))){
 var what=m[1].toLowerCase().replace(/^(?:task )?#?/,''),wd=m[2].toLowerCase(),to=wd==='today'?isoDay(now):wd==='tomorrow'?plusDays(now,1):nextDow(now,wd,0),list=taskOpen(now);
 if(/^(?:them|the rest|the others|everything|all)$/.test(what)){var mv=list.filter(function(y){return y.due&&y.due<=isoDay(now)});mv.forEach(function(y){y.due=to});save();say(mv.length?'Moved '+mv.length+' to '+wd+'.':'Nothing due today to move.');return true}
@@ -1028,6 +1046,55 @@ if(days.every(function(x){return!x.l}))return'I couldn’t reach the news. It ne
 return'No news is listed yet for today or yesterday.'})}
 function briefCmd(v,say){if(!BRIEFRE.test(String(v).trim()))return false;var now=new Date(),mine=myDay(now);say(mine+'\n\nGetting the news…',newsText(now).then(function(n){return mine+'\n\n'+n}));return true}
 /*BRIEF_END*/
+/*HELP_START*/
+/* 2.6: weather, Wikipedia facts and small talk, answered without an AI model */
+var WMO={0:['☀','clear'],1:['🌤','mostly clear'],2:['⛅','partly cloudy'],3:['☁','cloudy'],45:['🌫','fog'],48:['🌫','freezing fog'],51:['🌦','light drizzle'],53:['🌦','drizzle'],55:['🌧','heavy drizzle'],56:['🌧','freezing drizzle'],57:['🌧','freezing drizzle'],61:['🌦','light rain'],63:['🌧','rain'],65:['🌧','heavy rain'],66:['🌧','freezing rain'],67:['🌧','freezing rain'],71:['🌨','light snow'],73:['🌨','snow'],75:['❄','heavy snow'],77:['🌨','snow grains'],80:['🌦','showers'],81:['🌧','showers'],82:['⛈','heavy showers'],85:['🌨','snow showers'],86:['❄','heavy snow showers'],95:['⛈','thunderstorm'],96:['⛈','thunderstorm with hail'],99:['⛈','thunderstorm with hail']};
+function helpKind(v){var s=String(v).replace(/\s+/g,' ').trim().replace(/^(?:(?:hey|ok|okay)[ ,]+)?astra[ ,:]+/i,'').replace(/^(?:please |can you |could you )+/i,'').replace(/[\s.!?]+$/,''),m;
+if(m=s.match(/^(?:my city is|i live in|set (?:my )?city(?: to)?)\s+([^0-9,]{2,40})$/i))return{k:'city',q:m[1]};
+if(m=s.match(/^(?:(?:what(?:['’]?s| is)|how(?:['’]?s| is)|show(?: me)?|tell me|give me) )?(?:the )?(?:weather|forecast)(?: like)?(?: today| tomorrow)?(?: (?:in|for|at) (.{2,40}?))?(?: today| tomorrow)?$/i))return{k:'weather',q:m[1]||''};
+if(/^(?:do i need (?:an? )?(?:umbrella|jacket|coat)|(?:is it|will it) (?:going to )?(?:rain|raining|snow|snowing|cold|hot)(?: today| tomorrow)?)$/i.test(s))return{k:'weather',q:''};
+if(m=s.match(/^(?:what(?:['’]?s| is)|calculate|calc|how much is)?\s*([-\d\s.,+*/x×÷()%^]+)$/i)){if(/\d\s*[-+*/x×÷^]\s*[\d(]|\d%/.test(m[1]))return{k:'math',q:m[1]}}
+if(/^(?:what time is it|what(?:['’]?s| is) the time|time)$/i.test(s))return{k:'time'};
+if(/^(?:what(?:['’]?s| is) (?:the |today['’]?s )?date|what day is (?:it|today)|date)$/i.test(s))return{k:'date'};
+if(/^(?:thanks|thank you|thank u|thx)(?: astra| so much)?$/i.test(s))return{k:'thanks'};
+if(/^(?:who are you|what are you|what(?:['’]?s| is) your name)$/i.test(s))return{k:'who'};
+if(/^how many (?:tasks|things)(?: (?:do i have|are left|left))?(?: today)?$/i.test(s))return{k:'count'};
+if(/^(?:undo|cancel|remove|delete)(?: that| the)? last(?: task| one)?$/i.test(s))return{k:'undo'};
+if(m=s.match(/^(?:wiki(?:pedia)?|look up|search wikipedia for)\s+(.{2,80})$/i))return{k:'wiki',q:m[1]};
+if(m=s.match(/^(?:who (?:is|was|are|were)|what(?:['’]?s| is| are| was| were)|tell me about|where is)\s+(?:an? |the )?(.{2,80})$/i)){
+if(!/\b(?:my|your|our|i|me|you|this|that|these|those|it|next|best|difference|happening|going on|new|news|weather|time|date|plan|task|tasks|to do)\b/i.test(m[1]))return{k:'wiki',q:m[1]}}
+return null}
+function calcMath(src){var s=String(src).replace(/[x×]/g,'*').replace(/÷/g,'/').replace(/,(?=\d{3}\b)/g,'').replace(/,/g,'.').replace(/\s+/g,''),i=0;
+function num(){var m=/^\d+(?:\.\d+)?/.exec(s.slice(i)),v;if(s[i]==='-'){i++;return-num()}if(s[i]==='('){i++;v=add();if(s[i++]!==')')throw 0}else{if(!m)throw 0;i+=m[0].length;v=+m[0]}while(s[i]==='%'){i++;v/=100}return v}
+function pow(){var v=num();if(s[i]==='^'){i++;v=Math.pow(v,pow())}return v}
+function mul(){var v=pow();while(s[i]==='*'||s[i]==='/'){var o=s[i++],w=pow();v=o==='*'?v*w:v/w}return v}
+function add(){var v=mul();while(s[i]==='+'||s[i]==='-'){var o=s[i++],w=mul();v=o==='+'?v+w:v-w}return v}
+try{if(s.length>80)return null;var r=add();return i===s.length&&isFinite(r)?Math.round(r*1e10)/1e10:null}catch(e){return null}}
+function getJson(u){var ac=new AbortController(),t=setTimeout(function(){ac.abort()},12000);return fetch(u,{signal:ac.signal,credentials:'omit',referrerPolicy:'no-referrer'}).then(function(r){clearTimeout(t);if(!r.ok)throw new Error('status '+r.status);return r.json()})}
+function weatherFor(city){return getJson('https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name='+encodeURIComponent(city)).then(function(g){var p=g.results&&g.results[0];if(!p)return{miss:1};
+return getJson('https://api.open-meteo.com/v1/forecast?latitude='+(+p.latitude)+'&longitude='+(+p.longitude)+'&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=2').then(function(w){
+function day(n){var d=w.daily,c=WMO[d.weather_code[n]]||['•','mixed'],r=d.precipitation_probability_max[n];return{icon:c[0],text:c[1],hi:Math.round(d.temperature_2m_max[n]),lo:Math.round(d.temperature_2m_min[n]),rain:r==null?0:Math.round(r)}}
+var now=WMO[w.current.weather_code]||['•','mixed'];return{city:String(p.name).slice(0,40)+(p.country?', '+String(p.country).slice(0,40):''),temp:Math.round(w.current.temperature_2m),icon:now[0],text:now[1],today:day(0),tomorrow:day(1)}})})}
+function weatherText(w){return w.icon+' '+w.city+': '+w.temp+'°C now, '+w.text+'.\nToday '+w.today.lo+' to '+w.today.hi+'°C, '+w.today.rain+'% chance of rain.\nTomorrow '+w.tomorrow.text+', '+w.tomorrow.lo+' to '+w.tomorrow.hi+'°C, '+w.tomorrow.rain+'% rain.'+(w.today.rain>=50?'\nTake an umbrella today.':'')+'\nWeather data: Open-Meteo.com (CC BY 4.0).'}
+function wikiFor(q){return getJson('https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=search&gsrlimit=1&gsrsearch='+encodeURIComponent(q)+'&prop=extracts&exintro=1&explaintext=1&exsentences=4').then(function(j){var p=j.query&&j.query.pages&&j.query.pages[0];if(!p||!p.extract)return'I found nothing on Wikipedia for “'+q+'”.';
+var x=String(p.extract).trim();return String(p.title)+'\n'+(x.length>700?x.slice(0,697)+'…':x)+'\n\nSource: Wikipedia (CC BY-SA). Check that this is the thing you meant.'})}
+function helpCmd(v,say){var h=helpKind(v);if(!h)return false;
+function allow(x){return typeof CORE==='undefined'||CORE.allow(x)}
+if(h.k==='math'){var r=calcMath(h.q);if(r===null)return false;say(h.q.trim()+' = '+r);return true}
+var now=new Date();
+if(h.k==='time'){say('It is '+now.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})+'.');return true}
+if(h.k==='date'){say('Today is '+now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'.');return true}
+if(h.k==='thanks'){say('You’re welcome. I’m here when you need me.');return true}
+if(h.k==='who'){say('I’m Astra, your daily manager. I handle tasks, weather, news and Wikipedia facts by fixed rules. Open chat needs an AI brain, and it can be wrong.');return true}
+if(h.k==='count'){var l=taskOpen(now),td=isoDay(now),due=l.filter(function(x){return x.due&&x.due<=td}).length;say('You have '+l.length+' open task'+(l.length===1?'':'s')+', '+due+' due today or late.');return true}
+if(h.k==='undo'){var open=taskItems().filter(function(x){return!x.done});if(!open.length){say('There is no open task to remove.');return true}var last=open.reduce(function(a,b){return b.d>=a.d?b:a});S.tasks=taskItems().filter(function(x){return x!==last});save();say('Removed: '+last.t+'.');return true}
+if(h.k==='city'){S.city=h.q.trim().slice(0,40);S.wx=null;save();say('City saved: '+S.city+'. Ask “weather” any time.');return true}
+if(h.k==='weather'){if(!allow('weather')){say('Weather is turned off in Core System.');return true}var c=h.q||S.city;if(!c){say('Tell me your city first, for example “my city is Brussels”.');return true}
+say('Checking the weather…',weatherFor(c).then(function(w){return w.miss?'I don’t know a place called “'+c+'”.':weatherText(w)},function(){return'I couldn’t reach the weather service. It needs internet and the hosted app.'}));return true}
+if(h.k==='wiki'){if(!allow('wiki')){say('Wikipedia lookup is turned off in Core System.');return true}
+say('Looking on Wikipedia…',wikiFor(h.q).catch(function(){return'I couldn’t reach Wikipedia. It needs internet and the hosted app.'}));return true}
+return false}
+/*HELP_END*/
 var AH=[];
 var MODES=[["gen", "General", "", ["What can you do here?", "Explain how Copland works", "Help me plan my day", "Write a short cyberpunk poem"]], ["04", "04 Servers & Infrastructure", "servers, databases, networking and deployment. Give production-grade, secure practice; show commands or config; state your assumptions.", ["Design a deploy pipeline for a small API", "SQLite or Postgres for my app?", "Harden an nginx reverse proxy", "Why might my server be slow?"]], ["05", "05 Cybersecurity", "defensive security, audits and secure development only. Help people protect systems they own. Decline to build malware, exploits or attacks on other people’s systems.", ["Audit my login flow for weaknesses", "Explain the OWASP top risks simply", "Security checklist for a small web app", "What do I do after a phishing email?"]], ["06", "06 Business & Finance", "companies, strategy and financial analysis. Show assumptions and numbers. You are not a licensed financial advisor, so give facts and options rather than confident personal advice.", ["Break down a simple business model", "How do I read a profit and loss statement?", "Compare two pricing strategies", "What are the risks of this plan?"]], ["07", "07 Government & Economics", "institutions, policy and national development. On contested political questions be even-handed and present the main positions fairly.", ["How does a central bank affect inflation?", "Compare two ways to fund infrastructure", "Explain how a bill becomes law", "What drives national development?"]], ["08", "08 Game Development", "Roblox, RPGs, combat systems and game engines. Give concrete designs and working code (Luau for Roblox).", ["Design a combat system for an RPG", "Write a Roblox sword script in Luau", "Balance a level and XP curve", "Outline a small game in a week"]], ["09", "09 Anime & Character Design", "original characters, abilities, stories and worldbuilding. Create original work and do not reproduce existing copyrighted characters.", ["Create an original character with abilities", "Design a magic system with limits", "Outline a story arc", "Build a world’s history in 10 lines"]], ["10", "10 Animation & Film", "direction, storyboards and production. Use shot-by-shot thinking and practical production advice.", ["Storyboard a 30-second opening", "Plan a short film schedule", "Write a shot list for a chase scene", "Explain 12 principles of animation"]], ["11", "11 UI/UX & Graphic Design", "interfaces, design systems and products. Explain the reasoning and mention accessibility.", ["Review my app’s onboarding flow", "Build a colour palette with good contrast", "Design a settings screen", "Explain a design system simply"]], ["12", "12 Research & Analysis", "research, fact-checking and critical thinking. Separate facts from inference, say when you cannot verify something, and never invent sources or quotes.", ["Fact-check this claim with me", "Find weaknesses in my argument", "How do I judge a source?", "Plan a research question"]], ["13", "13 Education & Learning", "tutoring, study plans and skill development. Teach step by step and check understanding with a question.", ["Make me a 4-week study plan", "Explain this topic like I am new", "Quiz me on what I learned", "How do I learn faster?"]], ["14", "14 Writing & Communication", "documents, professional writing and editing. Keep the user’s voice and explain your edits briefly.", ["Tighten this email", "Write a clear project brief", "Improve my opening paragraph", "Turn notes into a report"]], ["15", "15 Advanced AI Workflows", "multi-agent systems, automation and project execution. Be explicit about risks, human approval and what should not be automated.", ["Design a safe multi-agent workflow", "What should never be automated?", "Break a project into agent tasks", "How do I test an AI agent?"]]];
 function modeOf(id){return MODES.filter(function(m){return m[0]===id})[0]||MODES[0]}
@@ -1159,7 +1226,7 @@ CORE.on('log',function(x){S.logs=(S.logs||[]).concat([x]).slice(-200);save()});
 function core(b){
 b.appendChild(el('p','note','The Core System connects the apps. Messages between apps and services pass through it, and a service that is switched off refuses them. This is a real gate inside this page. It is not a security barrier against outside attackers.'));
 b.appendChild(el('h4',null,'Services'));
-[['log','Logging','records events in System Logs'],['notify','Notifications','shows messages in the quick panel'],['location','Location','used by the Globe, only when you tap it'],['speak','Speech','used by Test speech and NAVI replies'],['voice','Voice input','used by the NAVI microphone'],['astra','Astra Core','free-form NAVI text is sent to the Astra backend on this same server'],['map','Online Earth map','the Deck globe downloads the map from jsDelivr or unpkg'],['news','Daily news','when you ask for a brief, today’s date is sent to Wikipedia to fetch headlines'],['memory','Astra memory','notes you ask Astra to remember are added to its prompts']].forEach(function(s){var l=el('label'),i=el('input');i.type='checkbox';i.checked=CORE.allow(s[0]);i.setAttribute('aria-label',s[1]);i.onchange=function(){S.perm=S.perm||{};S.perm[s[0]]=i.checked?1:0;save();draw()};l.appendChild(i);l.appendChild(el('span',null,s[1]+' · '+s[2]));b.appendChild(l)});
+[['log','Logging','records events in System Logs'],['notify','Notifications','shows messages in the quick panel'],['location','Location','used by the Globe, only when you tap it'],['speak','Speech','used by Test speech and NAVI replies'],['voice','Voice input','used by the NAVI microphone'],['astra','Astra Core','free-form NAVI text is sent to the Astra backend on this same server'],['weather','Weather','your city name is sent to Open-Meteo to fetch the forecast'],['wiki','Wikipedia answers','your question is sent to Wikipedia'],['map','Online Earth map','the Deck globe downloads the map from jsDelivr or unpkg'],['news','Daily news','when you ask for a brief, today’s date is sent to Wikipedia to fetch headlines'],['memory','Astra memory','notes you ask Astra to remember are added to its prompts']].forEach(function(s){var l=el('label'),i=el('input');i.type='checkbox';i.checked=CORE.allow(s[0]);i.setAttribute('aria-label',s[1]);i.onchange=function(){S.perm=S.perm||{};S.perm[s[0]]=i.checked?1:0;save();draw()};l.appendChild(i);l.appendChild(el('span',null,s[1]+' · '+s[2]));b.appendChild(l)});
 b.appendChild(el('h4',null,'Apps and what they use'));
 [['NAVI Terminal','files in this browser, through Core'],['Files, Text Editor, Calendar, Profile','this browser storage'],['Network, Network Map, Diagnostics','browser-reported values'],['Globe','location, through Core'],['Media Player','files you pick'],['NAVI Assistant','Core commands, Speech, and optional Claude mode']].forEach(function(x){b.appendChild(el('div','nt',x[0]+': '+x[1]))});
 b.appendChild(el('h4',null,'Recent traffic'));
